@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>20 行代码彻底搞懂 OpenClaw · 就这？</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --bg-soft: #141822;
+    --bg-card: #1a1f2c;
+    --border: #252b3a;
+    --text: #e7ecf3;
+    --text-dim: #a5adbb;
+    --accent: #ffb020;
+    --accent-2: #ff6a3d;
+    --code-bg: #0f131b;
+    --code-key: #ff79c6;
+    --code-fn: #8be9fd;
+    --code-str: #f1fa8c;
+    --code-com: #6272a4;
+    --code-num: #bd93f9;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(255,176,32,0.15), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(255,106,61,0.12), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 48px 24px 96px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(255,176,32,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(255,176,32,0.3);
+    font-size: 13px; font-weight: 500;
+  }
+  .badge::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 8px var(--accent);
+  }
+
+  h1 {
+    margin: 18px 0 12px;
+    font-size: clamp(28px, 5vw, 44px);
+    line-height: 1.25;
+    font-weight: 800;
+    background: linear-gradient(90deg, #fff 0%, var(--accent) 60%, var(--accent-2) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 17px;
+    margin-bottom: 28px;
+  }
+
+  .meta {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    padding: 14px 16px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 13px; color: var(--text-dim);
+    margin-bottom: 32px;
+  }
+  .meta span { display: inline-flex; align-items: center; gap: 6px; }
+  .meta strong { color: var(--text); font-weight: 600; }
+
+  h2 {
+    font-size: 22px; font-weight: 700;
+    margin: 44px 0 14px;
+    padding-left: 12px;
+    border-left: 3px solid var(--accent);
+  }
+  h3 { font-size: 17px; margin: 24px 0 8px; color: var(--text); }
+  p { color: var(--text-dim); margin: 10px 0; }
+  p strong { color: var(--text); }
+
+  .callout {
+    background: linear-gradient(135deg, rgba(255,176,32,0.08), rgba(255,106,61,0.05));
+    border: 1px solid rgba(255,176,32,0.25);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin: 20px 0;
+    color: var(--text);
+  }
+  .callout .tag {
+    display: inline-block;
+    font-size: 12px; font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 4px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin: 16px 0 8px;
+  }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .card .num {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px; color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .card .t { font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .card .d { font-size: 13px; color: var(--text-dim); line-height: 1.55; }
+
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-family: "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+    font-size: 13.5px;
+    line-height: 1.7;
+    counter-reset: line;
+  }
+  pre code { display: block; }
+  .ln {
+    display: inline-block;
+    width: 2em;
+    color: var(--code-com);
+    user-select: none;
+    text-align: right;
+    padding-right: 1em;
+    margin-right: 0.5em;
+    border-right: 1px solid var(--border);
+  }
+  .k  { color: var(--code-key); }
+  .fn { color: var(--code-fn); }
+  .s  { color: var(--code-str); }
+  .c  { color: var(--code-com); font-style: italic; }
+  .n  { color: var(--code-num); }
+
+  ol.steps { padding-left: 20px; }
+  ol.steps li { margin: 10px 0; color: var(--text-dim); }
+  ol.steps li strong { color: var(--text); }
+
+  .footer {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+  .footer a { color: var(--accent); text-decoration: none; }
+  .footer a:hover { text-decoration: underline; }
+
+  .disclaimer {
+    font-size: 12px;
+    color: var(--text-dim);
+    background: rgba(255,255,255,0.03);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <span class="badge">开源游戏引擎 · 源码阅读</span>
+    <h1>20 行代码彻底搞懂 OpenClaw</h1>
+    <p class="subtitle">——把一个 C++ 游戏引擎的核心，压到一屏之内。就这？</p>
+
+    <div class="meta">
+      <span>📌 来源：<strong>小红书笔记</strong></span>
+      <span>🎮 项目：<strong>OpenClaw</strong></span>
+      <span>🛠️ 语言：<strong>C++ / SDL2 / Box2D</strong></span>
+      <span>📂 仓库：<strong>github.com/pjasicek/OpenClaw</strong></span>
+    </div>
+
+    <h2>OpenClaw 是什么？</h2>
+    <p>
+      <strong>OpenClaw</strong> 是 1997 年 Monolith 出品的经典 2D 横版动作游戏
+      《<em>Captain Claw</em>（克劳船长）》的开源复刻版。它用现代 C++ 重写了原版引擎，
+      把渲染、物理、动画、脚本、资源加载这套「游戏引擎」的全貌都浓缩在了一个仓库里。
+    </p>
+    <p>
+      麻雀虽小，五脏俱全 —— 这也是它特别适合用来学习「一个游戏引擎到底是怎么跑起来的」的原因。
+      去掉所有枝叶，它的<strong>心脏</strong>其实就是一个循环。
+    </p>
+
+    <div class="callout">
+      <div class="tag">核心思想</div>
+      几乎所有游戏引擎的主循环，都可以抽象成这三件事：<br />
+      <strong>处理输入 → 更新世界 → 绘制画面</strong>，然后重复。
+    </div>
+
+    <h2>20 行代码 · 游戏引擎的骨架</h2>
+    <p>抛开 OpenClaw 的菜单、资源加载、音频子系统，它的主循环可以精简成下面这样：</p>
+
+<pre><code><span class="ln"> 1</span><span class="c">// 初始化 SDL：窗口、渲染器、输入、音频</span>
+<span class="ln"> 2</span><span class="fn">SDL_Init</span>(SDL_INIT_EVERYTHING);
+<span class="ln"> 3</span><span class="k">auto</span>* win = <span class="fn">SDL_CreateWindow</span>(<span class="s">"OpenClaw"</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">1280</span>, <span class="n">720</span>, <span class="n">0</span>);
+<span class="ln"> 4</span><span class="k">auto</span>* ren = <span class="fn">SDL_CreateRenderer</span>(win, -<span class="n">1</span>, SDL_RENDERER_ACCELERATED);
+<span class="ln"> 5</span>
+<span class="ln"> 6</span><span class="c">// 构建游戏世界：关卡、玩家、物理世界</span>
+<span class="ln"> 7</span>GameLogic logic;  logic.<span class="fn">LoadLevel</span>(<span class="s">"LEVEL1.XML"</span>);
+<span class="ln"> 8</span>HumanView  view;   view.<span class="fn">Attach</span>(logic.<span class="fn">GetPlayer</span>());
+<span class="ln"> 9</span>
+<span class="ln">10</span><span class="c">// 主循环：60 FPS，固定时间步长</span>
+<span class="ln">11</span><span class="k">Uint32</span> last = <span class="fn">SDL_GetTicks</span>();
+<span class="ln">12</span><span class="k">while</span> (!logic.<span class="fn">ShouldQuit</span>()) {
+<span class="ln">13</span>    <span class="k">Uint32</span> now = <span class="fn">SDL_GetTicks</span>(), dt = now - last;  last = now;
+<span class="ln">14</span>    SDL_Event e;
+<span class="ln">15</span>    <span class="k">while</span> (<span class="fn">SDL_PollEvent</span>(&amp;e)) view.<span class="fn">OnEvent</span>(e);   <span class="c">// 1. 输入</span>
+<span class="ln">16</span>    logic.<span class="fn">OnUpdate</span>(dt);                        <span class="c">// 2. 逻辑 + 物理</span>
+<span class="ln">17</span>    view.<span class="fn">OnRender</span>(ren, dt);                     <span class="c">// 3. 渲染</span>
+<span class="ln">18</span>    <span class="fn">SDL_RenderPresent</span>(ren);
+<span class="ln">19</span>}
+<span class="ln">20</span><span class="fn">SDL_Quit</span>();
+</code></pre>
+
+    <p class="disclaimer">
+      * 上面是对 OpenClaw 主循环的<strong>示意性</strong>精简，真实代码拆在
+      <code>Engine/</code>、<code>GameLogic/</code>、<code>HumanView/</code> 等多个类里，
+      但骨架就是这 20 行。
+    </p>
+
+    <h2>把这 20 行拆开看</h2>
+
+    <div class="grid">
+      <div class="card">
+        <div class="num">Line 2 – 4</div>
+        <div class="t">平台初始化</div>
+        <div class="d">SDL 负责窗口、输入、音频；一句话拉起跨平台运行环境。</div>
+      </div>
+      <div class="card">
+        <div class="num">Line 7</div>
+        <div class="t">GameLogic</div>
+        <div class="d">游戏的"大脑"：地图、敌人、Actor、Box2D 物理世界都住在这里。</div>
+      </div>
+      <div class="card">
+        <div class="num">Line 8</div>
+        <div class="t">HumanView</div>
+        <div class="d">玩家视角：摄像机、HUD、键位映射 —— MVC 里的 View。</div>
+      </div>
+      <div class="card">
+        <div class="num">Line 12</div>
+        <div class="t">主循环</div>
+        <div class="d">一切游戏的心跳。退出条件交给 GameLogic 判断。</div>
+      </div>
+      <div class="card">
+        <div class="num">Line 13</div>
+        <div class="t">Delta Time</div>
+        <div class="d">两帧时间差 dt，决定了角色"走得多远"、物理"算多久"。</div>
+      </div>
+      <div class="card">
+        <div class="num">Line 15</div>
+        <div class="t">输入处理</div>
+        <div class="d">SDL_PollEvent 抽干事件队列，丢给 View 翻译成游戏指令。</div>
+      </div>
+      <div class="card">
+        <div class="num">Line 16</div>
+        <div class="t">Update</div>
+        <div class="d">推进世界：AI 决策、Box2D step、动画帧、事件派发。</div>
+      </div>
+      <div class="card">
+        <div class="num">Line 17 – 18</div>
+        <div class="t">Render &amp; Present</div>
+        <div class="d">按 Z 序把精灵画到后缓冲，Present 把画面交到屏幕。</div>
+      </div>
+    </div>
+
+    <h2>为什么"就这？"</h2>
+    <ol class="steps">
+      <li><strong>骨架极简</strong>：输入 / 更新 / 渲染的三段式，无论多复杂的引擎都逃不出这个结构。</li>
+      <li><strong>复杂度藏在"名词"里</strong>：<code>GameLogic</code> 里有状态机、事件系统、脚本绑定；<code>HumanView</code> 里有资源缓存、动画播放、相机跟随。</li>
+      <li><strong>数据驱动</strong>：关卡、动画、对话都用 XML 配置，代码负责"解释"数据，而不是硬编码内容。</li>
+      <li><strong>可移植</strong>：SDL + Box2D 这套组合让它在 Windows / Linux / macOS 上都能跑，几乎没有平台特定代码。</li>
+    </ol>
+
+    <div class="callout">
+      <div class="tag">一句话总结</div>
+      把 OpenClaw 读一遍，你得到的不只是一个"克劳船长"的复刻，
+      而是一份<strong>可执行的"游戏引擎导论"</strong>。
+    </div>
+
+    <h2>想继续深入？</h2>
+    <p>按这个顺序读源码，基本不会迷路：</p>
+    <ol class="steps">
+      <li><code>main.cpp</code> → 看 20 行骨架长什么样。</li>
+      <li><code>Engine/Events</code> → 事件系统是整个引擎的神经。</li>
+      <li><code>GameLogic/Process</code> → 用 Process 把动画、AI、计时器串起来。</li>
+      <li><code>GameLogic/Actor</code> → 组件化的 Actor 模型，学 ECS 的前身。</li>
+      <li><code>HumanView/Scene</code> → 场景图与渲染顺序。</li>
+    </ol>
+
+    <div class="footer">
+      <p>
+        📎 原视频：<a href="http://xhslink.com/o/583ndIHkz1g" target="_blank" rel="noopener">小红书 · 20 行代码彻底搞懂 OpenClaw</a>
+      </p>
+      <p>
+        本页面根据视频标题与 OpenClaw 的公开资料整理，用于学习记录；
+        若与原视频讲述有出入，以视频作者表述为准。
+      </p>
+    </div>
+  </main>
+</body>
+</html>
